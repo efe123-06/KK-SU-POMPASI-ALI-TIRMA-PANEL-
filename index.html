@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <title>SCADA Pompa Kontrol</title>
+  <style>
+    body { font-family: Arial, sans-serif; text-align: center; padding: 50px; }
+    #pump-status { font-size: 24px; font-weight: bold; color: red; margin-bottom: 20px; }
+    .button { padding: 15px 30px; font-size: 18px; margin: 10px; cursor: pointer; }
+    .hidden { display: none; }
+    #auth-screen { margin-bottom: 30px; }
+    input[type="password"] { padding: 10px; font-size: 16px; margin-right: 10px; }
+  </style>
+</head>
+<body>
+
+  <h1>Pompa Kontrol Paneli</h1>
+  <div id="pump-status">Pompa Durum: Kapalı</div>
+
+  <!-- Şifre Doğrulama Ekranı -->
+  <div id="auth-screen">
+    <input type="password" id="password-input" placeholder="Şifre Girin...">
+    <button class="button" onclick="checkPassword()">Giriş Yap</button>
+  </div>
+
+  <!-- Pompa Kontrol Ekranı (Başlangıçta gizli) -->
+  <div id="control-screen" class="hidden">
+    <button class="button" onclick="connectSerial()">Bağlan</button>
+    <br>
+    <button class="button" onclick="sendCommand('A')">Pompayı Çalıştır</button>
+    <button class="button" onclick="sendCommand('B')">Pompayı Durdur</button>
+  </div>
+
+  <script>
+    let port;
+    const correctPassword = "0606";
+
+    function checkPassword() {
+      const input = document.getElementById('password-input').value;
+      if (input === correctPassword) {
+        document.getElementById('auth-screen').style.display = 'none';
+        document.getElementById('control-screen').style.display = 'block';
+      } else {
+        alert("Yanlış şifre!");
+      }
+    }
+
+    async function connectSerial() {
+      try {
+        port = await navigator.serial.requestPort();
+        await port.open({ baudRate: 9600 });
+        alert("Arduino'ya başarıyla bağlandı.");
+      } catch (err) {
+        console.error("Bağlantı hatası:", err);
+        alert("Cihaz bulunamadı veya bağlantı reddedildi.");
+      }
+    }
+
+    async function sendCommand(command) {
+      if (!port || !port.writable) {
+        alert("Önce Arduino'ya bağlanmalısın!");
+        return;
+      }
+      const writer = port.writable.getWriter();
+      await writer.write(new TextEncoder().encode(command));
+      writer.releaseLock();
+
+      const statusDiv = document.getElementById('pump-status');
+      if (command === 'A') {
+        statusDiv.innerText = "Pompa Durum: Çalışıyor";
+        statusDiv.style.color = "green";
+      } else if (command === 'B') {
+        statusDiv.innerText = "Pompa Durum: Kapalı";
+        statusDiv.style.color = "red";
+      }
+    }
+  </script>
+</body>
+</html>
